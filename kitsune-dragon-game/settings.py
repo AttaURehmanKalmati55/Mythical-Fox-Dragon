@@ -1,43 +1,43 @@
 import os
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-ASSETS_DIR = os.path.join(BASE_DIR, "assets")
-IMAGES_DIR = os.path.join(ASSETS_DIR, "images")
-
-# Main character picture path
-MAIN_CHARACTER_IMAGE = os.path.join(IMAGES_DIR, "kitsune_dragon.png")
-
-# Local save file (Phase 1 local storage; Phase 4 mein cloud sync ke saath jurega)
-SAVE_FILE = os.path.join(BASE_DIR, "local_save.json")
-
-# Window settings
-WIDTH = 960
+# Window & Game Settings
+WIDTH = 920
 HEIGHT = 640
 FPS = 60
-GAME_TITLE = "Kitsune-Dragon Companion"
+GAME_TITLE = "Mythical Fox-Dragon: Spirit Companion & Arena"
+
+# Assets
+MAIN_CHARACTER_IMAGE = os.path.join("assets", "images", "kitsune_dragon.png")
+SAVE_FILE_PATH = "local_save.json"
 
 # Colors
-BG_DARK = (18, 22, 42)
-BG_ACCENT = (42, 34, 68)
-PANEL_BG = (28, 32, 56)
-WHITE = (245, 246, 250)
-GOLD = (255, 205, 70)
-RED = (225, 75, 85)
-GREEN = (72, 205, 125)
-BLUE = (78, 172, 255)
-PURPLE = (175, 108, 255)
+BG_DARK = (14, 18, 36)
+BG_ACCENT = (34, 24, 58)
+PANEL_BG = (24, 28, 52)
+WHITE = (245, 248, 255)
+GOLD = (255, 204, 72)
+RED = (225, 78, 88)
+GREEN = (72, 205, 128)
+BLUE = (76, 158, 255)
+PURPLE = (165, 98, 245)
 
-# Default starting state for local game
-DEFAULT_SAVE = {
+# Default Player & Companion Save State
+DEFAULT_SAVE_DATA = {
     "name": "Kitsune-Dragon",
+    "level": 1,
+    "xp": 0,
     "coins": 150,
     "gems": 10,
-    "xp": 0,
-    "level": 1,
-    "hunger": 80.0,
+    "hunger": 85.0,
     "happiness": 85.0,
-    "energy": 80.0,
+    "energy": 85.0,
     "purity": 85.0,
-    "equipped_skin": "kitsune_dragon.png",
+    "unlocked_auras": ["moonlight_aura"],
+    "equipped_aura": "moonlight_aura",
+    "arena_high_score": 0,
 }
 
+# Supabase Cloud Server Settings
+PLAYER_ID = "kitsune_player_01"
+SUPABASE_URL = "https://baumunzdmvbrlcdkhyhxz.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_4J4hPFJlVCBf9P7xyGXgwA_jLVuYtkm"
