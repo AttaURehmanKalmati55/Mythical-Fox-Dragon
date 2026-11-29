@@ -36,6 +36,8 @@ jobs:
 
       - name: Build Android APK
         working-directory: kitsune-dragon-game
+        env:
+          JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
         run: |
           if [ ! -f buildozer.spec ]; then
             buildozer init
@@ -45,7 +47,7 @@ jobs:
             sed -i 's/^requirements = .*/requirements = python3,pygame-ce,urllib3,certifi,idna,charset-normalizer/' buildozer.spec
             sed -i 's/^#android.permissions = INTERNET/android.permissions = INTERNET/' buildozer.spec
           fi
-          buildozer -v android debug
+          yes | buildozer -v android debug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -53,4 +55,3 @@ jobs:
           name: Mythical-Fox-Dragon-APK
           path: kitsune-dragon-game/bin/*.apk
           retention-days: 14
-          
