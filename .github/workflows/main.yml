@@ -47,7 +47,7 @@ jobs:
             sed -i 's/^requirements = .*/requirements = python3,pygame-ce,urllib3,certifi,idna,charset-normalizer/' buildozer.spec
             sed -i 's/^#android.permissions = INTERNET/android.permissions = INTERNET/' buildozer.spec
           fi
-          yes | buildozer -v android debug
+          buildozer -v android debug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -55,3 +55,4 @@ jobs:
           name: Mythical-Fox-Dragon-APK
           path: kitsune-dragon-game/bin/*.apk
           retention-days: 14
+          
