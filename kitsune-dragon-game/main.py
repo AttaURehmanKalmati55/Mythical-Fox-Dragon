@@ -7,6 +7,7 @@ from core import KitsuneDragon, VoiceMimic
 from core.chaos_events import trigger_chaos_event
 from save_manager import load_game_data, save_game_data
 from scenes.arena_scene import SpiritBattleArena
+from scenes.shop_scene import ElementalShopScene, SHOP_ITEMS
 from settings import (
     BG_ACCENT,
     BG_DARK,
@@ -32,7 +33,7 @@ pygame.display.set_caption(GAME_TITLE)
 clock = pygame.time.Clock()
 
 TITLE_FONT = pygame.font.SysFont("arial", 22, bold=True)
-UI_FONT = pygame.font.SysFont("arial", 17, bold=True)
+UI_FONT = pygame.font.SysFont("arial", 16, bold=True)
 SMALL_FONT = pygame.font.SysFont("arial", 14)
 
 
@@ -48,6 +49,14 @@ def load_kitsune_image(path: str):
         return pygame.transform.smoothscale(raw_img, new_size)
     except pygame.error:
         return None
+
+
+def get_equipped_aura_color(state: dict):
+    equipped_id = state.get("equipped_aura", "moonlight_aura")
+    for item in SHOP_ITEMS:
+        if item.get("category") == "aura" and item.get("id") == equipped_id:
+            return item.get("aura_color", (130, 175, 255, 55))
+    return (130, 175, 255, 55)
 
 
 def draw_background(surface):
@@ -70,15 +79,15 @@ def draw_stat_bar(surface, x, y, w, h, value, color, label):
     surface.blit(text, (x + 10, y + 4))
 
 
-def draw_kitsune_main(surface, image, center_x, center_y, tick, mood_label, talking=False):
+def draw_kitsune_main(surface, image, center_x, center_y, tick, mood_label, aura_color, talking=False):
     bob_y = math.sin(tick * 0.07) * 7
     if talking:
         bob_y += math.sin(tick * 0.45) * 6
     draw_y = center_y + bob_y
 
-    aura_radius = int(120 + math.sin(tick * 0.05) * 8)
+    aura_radius = int(125 + math.sin(tick * 0.05) * 8)
     aura_surf = pygame.Surface((aura_radius * 2, aura_radius * 2), pygame.SRCALPHA)
-    pygame.draw.circle(aura_surf, (130, 175, 255, 45), (aura_radius, aura_radius), aura_radius)
+    pygame.draw.circle(aura_surf, aura_color, (aura_radius, aura_radius), aura_radius)
     surface.blit(aura_surf, (center_x - aura_radius, int(draw_y) - aura_radius))
 
     if image is not None:
@@ -101,22 +110,25 @@ def main():
     dragon = KitsuneDragon(state)
     mimic = VoiceMimic(duration=3.0, pitch_factor=1.35)
     kitsune_img = load_kitsune_image(MAIN_CHARACTER_IMAGE)
-    arena = None
+
+    active_scene = None
+    scene_mode = None  # "arena" or "shop"
 
     tick = 0
-    status = [f"{state['name']} is ready! Enter Battle Arena, trigger Chaos, or Talk."]
+    status = [f"{state['name']} is ready! Battle Arena, Shrine Shop, Chaos, or Talk."]
 
     # Row 1: Care & Voice
     # Row 2: Action Modes & System
     buttons = [
-        {"label": "Feed (-15)", "rect": pygame.Rect(40, 515, 155, 42), "color": RED, "action": "feed"},
-        {"label": "Bathe (-10)", "rect": pygame.Rect(210, 515, 155, 42), "color": BLUE, "action": "bathe"},
-        {"label": "Rest (+Energy)", "rect": pygame.Rect(380, 515, 170, 42), "color": PURPLE, "action": "rest"},
-        {"label": "Talk / Mimic", "rect": pygame.Rect(565, 515, 175, 42), "color": (45, 145, 155), "action": "talk"},
-        {"label": "Chaos Event", "rect": pygame.Rect(40, 570, 185, 44), "color": (195, 105, 35), "action": "chaos"},
-        {"label": "Battle Arena", "rect": pygame.Rect(240, 570, 200, 44), "color": (155, 55, 145), "action": "arena"},
-        {"label": "Save", "rect": pygame.Rect(455, 570, 145, 44), "color": GREEN, "action": "save"},
-        {"label": "Quit", "rect": pygame.Rect(615, 570, 145, 44), "color": (110, 115, 140), "action": "quit"},
+        {"label": "Feed (-15)", "rect": pygame.Rect(35, 515, 145, 42), "color": RED, "action": "feed"},
+        {"label": "Bathe (-10)", "rect": pygame.Rect(192, 515, 145, 42), "color": BLUE, "action": "bathe"},
+        {"label": "Rest (+Energy)", "rect": pygame.Rect(349, 515, 165, 42), "color": PURPLE, "action": "rest"},
+        {"label": "Talk / Mimic", "rect": pygame.Rect(526, 515, 175, 42), "color": (45, 145, 155), "action": "talk"},
+        {"label": "Chaos Event", "rect": pygame.Rect(35, 570, 175, 44), "color": (195, 105, 35), "action": "chaos"},
+        {"label": "Battle Arena", "rect": pygame.Rect(222, 570, 185, 44), "color": (155, 55, 145), "action": "arena"},
+        {"label": "Shrine Shop", "rect": pygame.Rect(419, 570, 175, 44), "color": (40, 130, 200), "action": "shop"},
+        {"label": "Save", "rect": pygame.Rect(606, 570, 125, 44), "color": GREEN, "action": "save"},
+        {"label": "Quit", "rect": pygame.Rect(743, 570, 125, 44), "color": (110, 115, 140), "action": "quit"},
     ]
 
     def on_mimic_status(msg: str):
@@ -142,13 +154,17 @@ def main():
                 pygame.quit()
                 sys.exit()
 
-            if arena is not None:
-                result = arena.handle_event(event)
+            if active_scene is not None:
+                result = active_scene.handle_event(event)
                 if result == "exit":
-                    status[0] = (
-                        f"Arena complete! +{arena.earned_coins} Coins, +{arena.earned_xp} XP"
-                    )
-                    arena = None
+                    if scene_mode == "arena":
+                        status[0] = (
+                            f"Arena complete! +{active_scene.earned_coins} Coins, +{active_scene.earned_xp} XP"
+                        )
+                    elif scene_mode == "shop":
+                        status[0] = active_scene.message
+                    active_scene = None
+                    scene_mode = None
                 continue
 
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -180,8 +196,14 @@ def main():
                     status[0] = trigger_chaos_event(dragon)
 
                 elif clicked_btn == "arena":
-                    arena = SpiritBattleArena(dragon, sprite_img=kitsune_img)
+                    active_scene = SpiritBattleArena(dragon, sprite_img=kitsune_img)
+                    scene_mode = "arena"
                     status[0] = "Entered Spirit Battle Arena!"
+
+                elif clicked_btn == "shop":
+                    active_scene = ElementalShopScene(dragon)
+                    scene_mode = "shop"
+                    status[0] = "Opened Mystic Shrine Shop!"
 
                 elif clicked_btn == "save":
                     if save_game_data(state):
@@ -197,14 +219,15 @@ def main():
                 elif pet_hitbox.collidepoint(pos):
                     status[0] = dragon.pet()
 
-        if arena is not None:
-            arena.update(dt, keys)
-            arena.draw(screen)
+        if active_scene is not None:
+            if scene_mode == "arena":
+                active_scene.update(dt, keys)
+            active_scene.draw(screen)
             pygame.display.flip()
             continue
 
         dragon.update(dt)
-        pet_hitbox = pygame.Rect(WIDTH // 2 + 40 - 145, HEIGHT // 2 - 20 - 155, 290, 310)
+        pet_hitbox = pygame.Rect(WIDTH // 2 + 55 - 145, HEIGHT // 2 - 25 - 155, 290, 310)
 
         draw_background(screen)
 
@@ -220,6 +243,7 @@ def main():
         draw_stat_bar(screen, 40, 156, 210, 26, state["energy"], BLUE, "Energy")
         draw_stat_bar(screen, 40, 194, 210, 26, state["purity"], PURPLE, "Purity")
 
+        aura_color = get_equipped_aura_color(state)
         pet_hitbox = draw_kitsune_main(
             screen,
             kitsune_img,
@@ -227,6 +251,7 @@ def main():
             HEIGHT // 2 - 25,
             tick,
             dragon.mood,
+            aura_color=aura_color,
             talking=mimic.is_busy,
         )
 
@@ -244,4 +269,4 @@ def main():
 
 if __name__ == "__main__":
     main()
-                           
+                    
