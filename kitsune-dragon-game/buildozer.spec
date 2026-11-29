@@ -14,11 +14,11 @@ orientation = portrait
 fullscreen = 0
 
 android.permissions = INTERNET
-android.api = 36
-android.minapi = 28
-android.ndk = 27
+android.api = 34
+android.minapi = 24
+android.ndk = 25b
 android.sdk_path = /home/runner/.buildozer/android/platform/android-sdk
-android.ndk_path = /home/runner/.buildozer/android/platform/android-ndk-r27
+android.ndk_path = /home/runner/.buildozer/android/platform/android-ndk-r25b
 android.accept_sdk_license = True
 android.archs = arm64-v8a
 
