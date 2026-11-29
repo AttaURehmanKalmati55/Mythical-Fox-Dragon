@@ -9,7 +9,7 @@ source.include_exts = py,png,jpg,jpeg,atlas,wav,ogg,mp3,ttf,json
 
 version = 0.1
 
-requirements = python3==3.11.10,pygame,urllib3,certifi,idna,charset-normalizer
+requirements = python3,pygame,urllib3,certifi,idna,charset-normalizer
 
 orientation = portrait
 fullscreen = 0
@@ -27,5 +27,5 @@ p4a.bootstrap = sdl2
 
 [buildozer]
 
-log_level = 1
+log_level = 2
 warn_on_root = 1
