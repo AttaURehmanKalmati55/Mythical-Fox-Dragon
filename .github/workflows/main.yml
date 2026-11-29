@@ -25,9 +25,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            git zip unzip curl openjdk-17-jdk autoconf automake m4 libtool libtool-bin autopoint pkg-config \
-            zlib1g-dev libncurses-dev libtinfo6 \
+            git zip unzip curl file openjdk-17-jdk \
+            autoconf automake m4 libtool libtool-bin libltdl-dev autopoint pkg-config \
+            zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 \
             cmake libffi-dev libssl-dev python3-pip python3-setuptools
+
+          # Ensure libtool m4 macros (including LT_SYS_SYMBOL_USCORE) are available to aclocal
+          if [ -d /usr/share/aclocal ] && ! grep -rq "LT_SYS_SYMBOL_USCORE" /usr/share/aclocal 2>/dev/null; then
+            cp /usr/share/libtool/build-aux/ltmain.sh /tmp/ 2>/dev/null || true
+            ldconfig
+          fi
 
       - name: Install Buildozer and Cython
         run: |
@@ -50,13 +57,20 @@ jobs:
           fi
 
           ln -sf "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$SDK_ROOT/tools/bin/sdkmanager"
-          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+
+          printf "8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n24333f8a63b6825ea9c5514f83c2829b004d1fee" > "$SDK_ROOT/licenses/android-sdk-license"
+          printf "84831b9409646a918e30573bab4c9c91346d8abd\n504667f4c0de7af1a06de9f4b1727b84351f2910" > "$SDK_ROOT/licenses/android-sdk-preview-license"
+
+          (yes || true) | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
           "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-31" "build-tools;31.0.0"
 
       - name: Build Android APK
         working-directory: kitsune-dragon-game
         env:
           JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
+          ANDROID_HOME: /home/runner/.buildozer/android/platform/android-sdk
+          ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
+          ACLOCAL_PATH: /usr/share/aclocal
         run: |
           buildozer android debug
 
