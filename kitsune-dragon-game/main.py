@@ -4,7 +4,9 @@ import sys
 import pygame
 
 from core import KitsuneDragon, VoiceMimic
+from core.chaos_events import trigger_chaos_event
 from save_manager import load_game_data, save_game_data
+from scenes.arena_scene import SpiritBattleArena
 from settings import (
     BG_ACCENT,
     BG_DARK,
@@ -39,7 +41,7 @@ def load_kitsune_image(path: str):
         return None
     try:
         raw_img = pygame.image.load(path).convert_alpha()
-        max_w, max_h = 330, 360
+        max_w, max_h = 310, 320
         orig_w, orig_h = raw_img.get_size()
         scale = min(max_w / orig_w, max_h / orig_h)
         new_size = (max(1, int(orig_w * scale)), max(1, int(orig_h * scale)))
@@ -74,7 +76,7 @@ def draw_kitsune_main(surface, image, center_x, center_y, tick, mood_label, talk
         bob_y += math.sin(tick * 0.45) * 6
     draw_y = center_y + bob_y
 
-    aura_radius = int(125 + math.sin(tick * 0.05) * 8)
+    aura_radius = int(120 + math.sin(tick * 0.05) * 8)
     aura_surf = pygame.Surface((aura_radius * 2, aura_radius * 2), pygame.SRCALPHA)
     pygame.draw.circle(aura_surf, (130, 175, 255, 45), (aura_radius, aura_radius), aura_radius)
     surface.blit(aura_surf, (center_x - aura_radius, int(draw_y) - aura_radius))
@@ -90,8 +92,8 @@ def draw_kitsune_main(surface, image, center_x, center_y, tick, mood_label, talk
         surface.blit(path_txt, path_txt.get_rect(center=(center_x, int(draw_y) + 12)))
 
     mood_surf = UI_FONT.render(f"Mood: {mood_label}", True, GOLD)
-    surface.blit(mood_surf, mood_surf.get_rect(center=(center_x, int(draw_y) - 195)))
-    return pygame.Rect(center_x - 150, int(draw_y) - 175, 300, 350)
+    surface.blit(mood_surf, mood_surf.get_rect(center=(center_x, int(draw_y) - 175)))
+    return pygame.Rect(center_x - 145, int(draw_y) - 155, 290, 310)
 
 
 def main():
@@ -99,16 +101,22 @@ def main():
     dragon = KitsuneDragon(state)
     mimic = VoiceMimic(duration=3.0, pitch_factor=1.35)
     kitsune_img = load_kitsune_image(MAIN_CHARACTER_IMAGE)
-    tick = 0
-    status = [f"{state['name']} is ready! Tap Kitsune-Dragon, Feed, or Talk."]
+    arena = None
 
+    tick = 0
+    status = [f"{state['name']} is ready! Enter Battle Arena, trigger Chaos, or Talk."]
+
+    # Row 1: Care & Voice
+    # Row 2: Action Modes & System
     buttons = [
-        {"label": "Feed (-15)", "rect": pygame.Rect(35, 565, 130, 46), "color": RED, "action": "feed"},
-        {"label": "Bathe (-10)", "rect": pygame.Rect(180, 565, 130, 46), "color": BLUE, "action": "bathe"},
-        {"label": "Rest (+Energy)", "rect": pygame.Rect(325, 565, 145, 46), "color": PURPLE, "action": "rest"},
-        {"label": "Talk / Mimic", "rect": pygame.Rect(485, 565, 150, 46), "color": (45, 145, 155), "action": "talk"},
-        {"label": "Save", "rect": pygame.Rect(650, 565, 115, 46), "color": GREEN, "action": "save"},
-        {"label": "Quit", "rect": pygame.Rect(780, 565, 135, 46), "color": (110, 115, 140), "action": "quit"},
+        {"label": "Feed (-15)", "rect": pygame.Rect(40, 515, 155, 42), "color": RED, "action": "feed"},
+        {"label": "Bathe (-10)", "rect": pygame.Rect(210, 515, 155, 42), "color": BLUE, "action": "bathe"},
+        {"label": "Rest (+Energy)", "rect": pygame.Rect(380, 515, 170, 42), "color": PURPLE, "action": "rest"},
+        {"label": "Talk / Mimic", "rect": pygame.Rect(565, 515, 175, 42), "color": (45, 145, 155), "action": "talk"},
+        {"label": "Chaos Event", "rect": pygame.Rect(40, 570, 185, 44), "color": (195, 105, 35), "action": "chaos"},
+        {"label": "Battle Arena", "rect": pygame.Rect(240, 570, 200, 44), "color": (155, 55, 145), "action": "arena"},
+        {"label": "Save", "rect": pygame.Rect(455, 570, 145, 44), "color": GREEN, "action": "save"},
+        {"label": "Quit", "rect": pygame.Rect(615, 570, 145, 44), "color": (110, 115, 140), "action": "quit"},
     ]
 
     def on_mimic_status(msg: str):
@@ -126,15 +134,22 @@ def main():
     while True:
         dt = clock.tick(FPS) / 1000.0
         tick += 1
-        dragon.update(dt)
-
-        pet_hitbox = pygame.Rect(WIDTH // 2 - 150, HEIGHT // 2 - 175, 300, 350)
+        keys = pygame.key.get_pressed()
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 save_game_data(state)
                 pygame.quit()
                 sys.exit()
+
+            if arena is not None:
+                result = arena.handle_event(event)
+                if result == "exit":
+                    status[0] = (
+                        f"Arena complete! +{arena.earned_coins} Coins, +{arena.earned_xp} XP"
+                    )
+                    arena = None
+                continue
 
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 pos = event.pos
@@ -161,6 +176,13 @@ def main():
                         on_finish=on_mimic_finish,
                     )
 
+                elif clicked_btn == "chaos":
+                    status[0] = trigger_chaos_event(dragon)
+
+                elif clicked_btn == "arena":
+                    arena = SpiritBattleArena(dragon, sprite_img=kitsune_img)
+                    status[0] = "Entered Spirit Battle Arena!"
+
                 elif clicked_btn == "save":
                     if save_game_data(state):
                         status[0] = "Progress saved to local_save.json!"
@@ -174,6 +196,15 @@ def main():
 
                 elif pet_hitbox.collidepoint(pos):
                     status[0] = dragon.pet()
+
+        if arena is not None:
+            arena.update(dt, keys)
+            arena.draw(screen)
+            pygame.display.flip()
+            continue
+
+        dragon.update(dt)
+        pet_hitbox = pygame.Rect(WIDTH // 2 + 40 - 145, HEIGHT // 2 - 20 - 155, 290, 310)
 
         draw_background(screen)
 
@@ -192,15 +223,15 @@ def main():
         pet_hitbox = draw_kitsune_main(
             screen,
             kitsune_img,
-            WIDTH // 2 + 40,
-            HEIGHT // 2 - 10,
+            WIDTH // 2 + 55,
+            HEIGHT // 2 - 25,
             tick,
             dragon.mood,
             talking=mimic.is_busy,
         )
 
         status_surf = UI_FONT.render(status[0], True, WHITE)
-        screen.blit(status_surf, (40, 528))
+        screen.blit(status_surf, (40, 482))
 
         for btn in buttons:
             pygame.draw.rect(screen, btn["color"], btn["rect"], border_radius=8)
@@ -213,4 +244,4 @@ def main():
 
 if __name__ == "__main__":
     main()
-            
+                           
