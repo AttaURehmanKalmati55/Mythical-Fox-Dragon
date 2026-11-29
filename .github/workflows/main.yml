@@ -25,7 +25,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            git zip unzip openjdk-17-jdk autoconf libtool pkg-config \
+            git zip unzip curl openjdk-17-jdk autoconf libtool pkg-config \
             zlib1g-dev libncurses-dev libtinfo6 \
             cmake libffi-dev libssl-dev python3-pip python3-setuptools
 
@@ -34,28 +34,30 @@ jobs:
           pip install --upgrade pip wheel setuptools
           pip install buildozer==1.5.0 cython==0.29.36
 
+      - name: Prepare Android SDK licenses and build-tools
+        env:
+          JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
+        run: |
+          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_ROOT/cmdline-tools" "$SDK_ROOT/licenses"
+
+          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
+            unzip -q /tmp/cmdtools.zip -d "$SDK_ROOT/cmdline-tools"
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+            rm -f /tmp/cmdtools.zip
+          fi
+
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-31" "build-tools;31.0.0"
+
       - name: Build Android APK
         working-directory: kitsune-dragon-game
         env:
           JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
         run: |
-          if [ ! -f buildozer.spec ]; then
-            buildozer init
-          fi
-          sed -i 's/^title = .*/title = Mythical Fox Dragon/' buildozer.spec
-          sed -i 's/^package.name = .*/package.name = mythicalfoxdragon/' buildozer.spec
-          sed -i 's/^package.domain = .*/package.domain = org.kitsune/' buildozer.spec
-          sed -i 's/^requirements = .*/requirements = python3,pygame,urllib3,certifi,idna,charset-normalizer/' buildozer.spec
-          sed -i 's/^#android.permissions = INTERNET/android.permissions = INTERNET/' buildozer.spec
-          sed -i 's/^#android.accept_sdk_license = False/android.accept_sdk_license = True/' buildozer.spec
-          sed -i 's/^#p4a.bootstrap = sdl2/p4a.bootstrap = sdl2/' buildozer.spec
-          sed -i 's/^android.archs = .*/android.archs = arm64-v8a/' buildozer.spec
-
-          mkdir -p "$HOME/.buildozer/android/platform/android-sdk/licenses"
-          printf "8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n24333f8a63b6825ea9c5514f83c2829b004d1fee" > "$HOME/.buildozer/android/platform/android-sdk/licenses/android-sdk-license"
-          printf "84831b9409646a918e30573bab4c9c91346d8abd\n504667f4c0de7af1a06de9f4b1727b84351f2910" > "$HOME/.buildozer/android/platform/android-sdk/licenses/android-sdk-preview-license"
-
-          buildozer -v android debug
+          buildozer android debug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -63,3 +65,4 @@ jobs:
           name: Mythical-Fox-Dragon-APK
           path: kitsune-dragon-game/bin/*.apk
           retention-days: 14
+          
