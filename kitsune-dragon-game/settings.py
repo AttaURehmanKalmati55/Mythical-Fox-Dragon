@@ -39,5 +39,5 @@ DEFAULT_SAVE_DATA = {
 
 # Supabase Cloud Server Settings
 PLAYER_ID = "kitsune_player_01"
-SUPABASE_URL = "https://baumunzdmvbrlcdkhyhxz.supabase.co"
+SUPABASE_URL = "https://baumunzdmvbrlcdkyhxz.supabase.co"
 SUPABASE_ANON_KEY = "sb_publishable_4J4hPFJlVCBf9P7xyGXgwA_jLVuYtkm"
