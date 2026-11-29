@@ -23,7 +23,7 @@ android.accept_sdk_license = True
 android.archs = arm64-v8a
 
 p4a.bootstrap = sdl2
-p4a.branch = master
+p4a.branch = v2024.01.21
 
 [buildozer]
 log_level = 2
