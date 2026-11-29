@@ -1,0 +1,29 @@
+[app]
+
+title = Mythical Fox Dragon
+package.name = mythicalfoxdragon
+package.domain = org.kitsune
+
+source.dir = .
+source.include_exts = py,png,jpg,jpeg,atlas,wav,ogg,mp3,ttf,json
+
+version = 0.1
+
+requirements = python3,pygame,urllib3,certifi,idna,charset-normalizer
+
+orientation = portrait
+fullscreen = 0
+
+android.permissions = INTERNET
+android.api = 31
+android.minapi = 21
+android.ndk = 25b
+android.accept_sdk_license = True
+android.archs = arm64-v8a
+
+p4a.bootstrap = sdl2
+
+[buildozer]
+
+log_level = 2
+warn_on_root = 1
