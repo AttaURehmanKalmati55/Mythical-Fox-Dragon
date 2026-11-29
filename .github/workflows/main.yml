@@ -33,7 +33,10 @@ jobs:
       - name: Install Buildozer and Cython
         run: |
           pip install --upgrade pip wheel setuptools
-          pip install buildozer==1.5.0 cython==0.29.36
+          pip install --force-reinstall "cython==0.29.36"
+          pip install buildozer==1.5.0
+          python -m cython --version
+          which cython
 
       - name: Downgrade CMake for old p4a
         run: |
