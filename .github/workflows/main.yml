@@ -19,7 +19,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.11"
 
       - name: Install system dependencies for Buildozer
         run: |
@@ -34,10 +34,16 @@ jobs:
       - name: Install Buildozer and Cython
         run: |
           pip install --upgrade pip wheel setuptools
-          pip install --force-reinstall "cython==3.0.11"
+          pip install --force-reinstall "cython==0.29.36"
           pip install buildozer==1.5.0
           python -m cython --version
           which cython
+
+      - name: Downgrade CMake for old p4a
+        run: |
+          pip install "cmake==3.31.6"
+          echo "CMAKE_POLICY_VERSION_MINIMUM=3.5" >> $GITHUB_ENV
+          cmake --version
 
       - name: Prepare Android SDK licenses and build-tools
         env:
@@ -69,6 +75,7 @@ jobs:
           ANDROID_HOME: /home/runner/.buildozer/android/platform/android-sdk
           ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
           ACLOCAL_PATH: /usr/share/aclocal
+          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
           ANDROID_PAGE_SIZE_AGNOSTIC: "true"
         run: |
           buildozer android debug
