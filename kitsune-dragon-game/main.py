@@ -3,6 +3,7 @@ import os
 import sys
 import pygame
 
+from core import KitsuneDragon, VoiceMimic
 from save_manager import load_game_data, save_game_data
 from settings import (
     BG_ACCENT,
@@ -34,7 +35,6 @@ SMALL_FONT = pygame.font.SysFont("arial", 14)
 
 
 def load_kitsune_image(path: str):
-    """Loads the Kitsune / Mythical Fox-Dragon picture cleanly with aspect ratio preserved."""
     if not os.path.exists(path):
         return None
     try:
@@ -68,11 +68,12 @@ def draw_stat_bar(surface, x, y, w, h, value, color, label):
     surface.blit(text, (x + 10, y + 4))
 
 
-def draw_kitsune_main(surface, image, center_x, center_y, tick, mood_label):
+def draw_kitsune_main(surface, image, center_x, center_y, tick, mood_label, talking=False):
     bob_y = math.sin(tick * 0.07) * 7
+    if talking:
+        bob_y += math.sin(tick * 0.45) * 6
     draw_y = center_y + bob_y
 
-    # Soft aura glow behind Kitsune-Dragon
     aura_radius = int(125 + math.sin(tick * 0.05) * 8)
     aura_surf = pygame.Surface((aura_radius * 2, aura_radius * 2), pygame.SRCALPHA)
     pygame.draw.circle(aura_surf, (130, 175, 255, 45), (aura_radius, aura_radius), aura_radius)
@@ -82,7 +83,6 @@ def draw_kitsune_main(surface, image, center_x, center_y, tick, mood_label):
         rect = image.get_rect(center=(center_x, int(draw_y)))
         surface.blit(image, rect)
     else:
-        # Fallback placeholder if image file hasn't been placed yet
         pygame.draw.circle(surface, GOLD, (center_x, int(draw_y)), 75, width=3)
         missing_txt = SMALL_FONT.render("Put image at:", True, WHITE)
         path_txt = SMALL_FONT.render("assets/images/kitsune_dragon.png", True, GOLD)
@@ -94,41 +94,39 @@ def draw_kitsune_main(surface, image, center_x, center_y, tick, mood_label):
     return pygame.Rect(center_x - 150, int(draw_y) - 175, 300, 350)
 
 
-def add_xp(state: dict, amount: int, status_holder: list):
-    state["xp"] += amount
-    needed = state["level"] * 100
-    while state["xp"] >= needed:
-        state["xp"] -= needed
-        state["level"] += 1
-        state["coins"] += 50
-        status_holder[0] = f"Level Up! {state['name']} reached Lv.{state['level']} (+50 Coins)"
-        needed = state["level"] * 100
-
-
 def main():
     state = load_game_data()
+    dragon = KitsuneDragon(state)
+    mimic = VoiceMimic(duration=3.0, pitch_factor=1.35)
     kitsune_img = load_kitsune_image(MAIN_CHARACTER_IMAGE)
     tick = 0
-    status = [f"{state['name']} is ready! Click the Kitsune-Dragon or use buttons."]
+    status = [f"{state['name']} is ready! Tap Kitsune-Dragon, Feed, or Talk."]
 
     buttons = [
-        {"label": "Feed (-15)", "rect": pygame.Rect(40, 565, 135, 46), "color": RED, "action": "feed"},
-        {"label": "Bathe (-10)", "rect": pygame.Rect(190, 565, 135, 46), "color": BLUE, "action": "bathe"},
-        {"label": "Rest (+Energy)", "rect": pygame.Rect(340, 565, 145, 46), "color": PURPLE, "action": "rest"},
-        {"label": "Talk (Soon)", "rect": pygame.Rect(500, 565, 145, 46), "color": (60, 145, 145), "action": "talk"},
-        {"label": "Save", "rect": pygame.Rect(660, 565, 115, 46), "color": GREEN, "action": "save"},
-        {"label": "Quit", "rect": pygame.Rect(790, 565, 130, 46), "color": (110, 115, 140), "action": "quit"},
+        {"label": "Feed (-15)", "rect": pygame.Rect(35, 565, 130, 46), "color": RED, "action": "feed"},
+        {"label": "Bathe (-10)", "rect": pygame.Rect(180, 565, 130, 46), "color": BLUE, "action": "bathe"},
+        {"label": "Rest (+Energy)", "rect": pygame.Rect(325, 565, 145, 46), "color": PURPLE, "action": "rest"},
+        {"label": "Talk / Mimic", "rect": pygame.Rect(485, 565, 150, 46), "color": (45, 145, 155), "action": "talk"},
+        {"label": "Save", "rect": pygame.Rect(650, 565, 115, 46), "color": GREEN, "action": "save"},
+        {"label": "Quit", "rect": pygame.Rect(780, 565, 135, 46), "color": (110, 115, 140), "action": "quit"},
     ]
+
+    def on_mimic_status(msg: str):
+        status[0] = msg
+        if "mimicking" in msg.lower():
+            dragon.set_reaction("Mimicking!", 3.2)
+
+    def on_mimic_finish(success: bool):
+        if success:
+            state["happiness"] = min(100.0, state["happiness"] + 10.0)
+            lvl_msg = dragon.add_xp(15)
+            if lvl_msg:
+                status[0] = lvl_msg
 
     while True:
         dt = clock.tick(FPS) / 1000.0
         tick += 1
-
-        # Slow decay over time
-        state["hunger"] = max(0.0, state["hunger"] - 0.7 * dt)
-        state["happiness"] = max(0.0, state["happiness"] - 0.5 * dt)
-        state["energy"] = max(0.0, state["energy"] - 0.5 * dt)
-        state["purity"] = max(0.0, state["purity"] - 0.4 * dt)
+        dragon.update(dt)
 
         pet_hitbox = pygame.Rect(WIDTH // 2 - 150, HEIGHT // 2 - 175, 300, 350)
 
@@ -147,32 +145,21 @@ def main():
                         break
 
                 if clicked_btn == "feed":
-                    if state["coins"] >= 15:
-                        state["coins"] -= 15
-                        state["hunger"] = min(100.0, state["hunger"] + 25.0)
-                        state["happiness"] = min(100.0, state["happiness"] + 6.0)
-                        add_xp(state, 20, status)
-                        status[0] = f"{state['name']} enjoyed a feast! (+20 XP)"
-                    else:
-                        status[0] = "Not enough coins to feed!"
+                    _, msg = dragon.feed(15)
+                    status[0] = msg
 
                 elif clicked_btn == "bathe":
-                    if state["coins"] >= 10:
-                        state["coins"] -= 10
-                        state["purity"] = min(100.0, state["purity"] + 30.0)
-                        add_xp(state, 15, status)
-                        status[0] = f"{state['name']} shines with pure aura! (+15 XP)"
-                    else:
-                        status[0] = "Not enough coins to bathe!"
+                    _, msg = dragon.bathe(10)
+                    status[0] = msg
 
                 elif clicked_btn == "rest":
-                    state["energy"] = min(100.0, state["energy"] + 25.0)
-                    state["happiness"] = min(100.0, state["happiness"] + 5.0)
-                    add_xp(state, 10, status)
-                    status[0] = f"{state['name']} rested and recovered energy! (+10 XP)"
+                    status[0] = dragon.rest()
 
                 elif clicked_btn == "talk":
-                    status[0] = "Voice Mimic module is scheduled for Step 2!"
+                    mimic.record_and_mimic(
+                        on_status=on_mimic_status,
+                        on_finish=on_mimic_finish,
+                    )
 
                 elif clicked_btn == "save":
                     if save_game_data(state):
@@ -186,25 +173,10 @@ def main():
                     sys.exit()
 
                 elif pet_hitbox.collidepoint(pos):
-                    state["happiness"] = min(100.0, state["happiness"] + 5.0)
-                    state["coins"] += 2
-                    add_xp(state, 5, status)
-                    status[0] = f"You petted {state['name']}! (+2 Coins, +5 XP)"
-
-        if state["energy"] < 25:
-            mood = "Sleepy"
-        elif state["hunger"] < 25:
-            mood = "Hungry"
-        elif state["purity"] < 25:
-            mood = "Needs Bath"
-        elif state["happiness"] >= 75:
-            mood = "Majestic & Happy"
-        else:
-            mood = "Calm & Curious"
+                    status[0] = dragon.pet()
 
         draw_background(screen)
 
-        # Top HUD
         hud_text = TITLE_FONT.render(
             f"{state['name']}  |  Lv.{state['level']} (XP: {state['xp']}/{state['level']*100})  |  Coins: {state['coins']}  |  Gems: {state['gems']}",
             True,
@@ -212,23 +184,21 @@ def main():
         )
         screen.blit(hud_text, (40, 20))
 
-        # Left Needs Bars
         draw_stat_bar(screen, 40, 80, 210, 26, state["hunger"], RED, "Hunger")
         draw_stat_bar(screen, 40, 118, 210, 26, state["happiness"], GREEN, "Happiness")
         draw_stat_bar(screen, 40, 156, 210, 26, state["energy"], BLUE, "Energy")
         draw_stat_bar(screen, 40, 194, 210, 26, state["purity"], PURPLE, "Purity")
 
-        # Center Kitsune / Mythical Fox-Dragon Picture
         pet_hitbox = draw_kitsune_main(
             screen,
             kitsune_img,
             WIDTH // 2 + 40,
             HEIGHT // 2 - 10,
             tick,
-            mood,
+            dragon.mood,
+            talking=mimic.is_busy,
         )
 
-        # Status & Action Buttons
         status_surf = UI_FONT.render(status[0], True, WHITE)
         screen.blit(status_surf, (40, 528))
 
@@ -243,4 +213,4 @@ def main():
 
 if __name__ == "__main__":
     main()
-  
+            
