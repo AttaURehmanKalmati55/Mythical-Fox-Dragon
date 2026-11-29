@@ -25,7 +25,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            git zip unzip curl openjdk-17-jdk autoconf libtool pkg-config \
+            git zip unzip curl openjdk-17-jdk autoconf automake m4 libtool libtool-bin autopoint pkg-config \
             zlib1g-dev libncurses-dev libtinfo6 \
             cmake libffi-dev libssl-dev python3-pip python3-setuptools
 
