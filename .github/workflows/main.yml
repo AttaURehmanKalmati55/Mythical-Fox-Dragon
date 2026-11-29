@@ -41,12 +41,18 @@ jobs:
         run: |
           if [ ! -f buildozer.spec ]; then
             buildozer init
-            sed -i 's/^title = .*/title = Mythical Fox Dragon/' buildozer.spec
-            sed -i 's/^package.name = .*/package.name = mythicalfoxdragon/' buildozer.spec
-            sed -i 's/^package.domain = .*/package.domain = org.kitsune/' buildozer.spec
-            sed -i 's/^requirements = .*/requirements = python3,pygame-ce,urllib3,certifi,idna,charset-normalizer/' buildozer.spec
-            sed -i 's/^#android.permissions = INTERNET/android.permissions = INTERNET/' buildozer.spec
           fi
+          sed -i 's/^title = .*/title = Mythical Fox Dragon/' buildozer.spec
+          sed -i 's/^package.name = .*/package.name = mythicalfoxdragon/' buildozer.spec
+          sed -i 's/^package.domain = .*/package.domain = org.kitsune/' buildozer.spec
+          sed -i 's/^requirements = .*/requirements = python3,pygame-ce,urllib3,certifi,idna,charset-normalizer/' buildozer.spec
+          sed -i 's/^#android.permissions = INTERNET/android.permissions = INTERNET/' buildozer.spec
+          sed -i 's/^#android.accept_sdk_license = False/android.accept_sdk_license = True/' buildozer.spec
+
+          mkdir -p "$HOME/.buildozer/android/platform/android-sdk/licenses"
+          printf "8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n24333f8a63b6825ea9c5514f83c2829b004d1fee" > "$HOME/.buildozer/android/platform/android-sdk/licenses/android-sdk-license"
+          printf "84831b9409646a918e30573bab4c9c91346d8abd\n504667f4c0de7af1a06de9f4b1727b84351f2910" > "$HOME/.buildozer/android/platform/android-sdk/licenses/android-sdk-preview-license"
+
           buildozer -v android debug
 
       - name: Upload APK artifact
