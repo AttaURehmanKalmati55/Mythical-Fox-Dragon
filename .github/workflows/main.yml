@@ -30,12 +30,6 @@ jobs:
             zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 \
             cmake libffi-dev libssl-dev python3-pip python3-setuptools
 
-          # Ensure libtool m4 macros (including LT_SYS_SYMBOL_USCORE) are available to aclocal
-          if [ -d /usr/share/aclocal ] && ! grep -rq "LT_SYS_SYMBOL_USCORE" /usr/share/aclocal 2>/dev/null; then
-            cp /usr/share/libtool/build-aux/ltmain.sh /tmp/ 2>/dev/null || true
-            ldconfig
-          fi
-
       - name: Install Buildozer and Cython
         run: |
           pip install --upgrade pip wheel setuptools
@@ -72,6 +66,7 @@ jobs:
           ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
           ACLOCAL_PATH: /usr/share/aclocal
         run: |
+          buildozer android clean
           buildozer android debug
 
       - name: Upload APK artifact
@@ -80,4 +75,3 @@ jobs:
           name: Mythical-Fox-Dragon-APK
           path: kitsune-dragon-game/bin/*.apk
           retention-days: 14
-          
