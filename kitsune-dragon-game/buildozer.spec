@@ -18,6 +18,8 @@ android.permissions = INTERNET
 android.api = 31
 android.minapi = 21
 android.ndk = 25b
+android.sdk_path = /home/runner/.buildozer/android/platform/android-sdk
+android.ndk_path = /home/runner/.buildozer/android/platform/android-ndk-r25b
 android.accept_sdk_license = True
 android.archs = arm64-v8a
 
