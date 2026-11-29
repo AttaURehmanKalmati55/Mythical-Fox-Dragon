@@ -5,9 +5,12 @@ import pygame
 
 from core import KitsuneDragon, VoiceMimic
 from core.chaos_events import trigger_chaos_event
+from core.quests import QuestManager
 from save_manager import load_game_data, save_game_data
 from scenes.arena_scene import SpiritBattleArena
+from scenes.leaderboard_scene import LeaderboardScene
 from scenes.shop_scene import ElementalShopScene, SHOP_ITEMS
+from services.cloud_sync import CloudServerSync
 from settings import (
     BG_ACCENT,
     BG_DARK,
@@ -107,28 +110,34 @@ def draw_kitsune_main(surface, image, center_x, center_y, tick, mood_label, aura
 
 def main():
     state = load_game_data()
+    state.setdefault("arena_high_score", 0)
     dragon = KitsuneDragon(state)
+    quests = QuestManager(state)
     mimic = VoiceMimic(duration=3.0, pitch_factor=1.35)
     kitsune_img = load_kitsune_image(MAIN_CHARACTER_IMAGE)
 
+    player_id = getattr(sys.modules.get("settings"), "PLAYER_ID", "kitsune_player_01")
+    sb_url = getattr(sys.modules.get("settings"), "SUPABASE_URL", "")
+    sb_key = getattr(sys.modules.get("settings"), "SUPABASE_ANON_KEY", "")
+    cloud = CloudServerSync(supabase_url=sb_url, supabase_key=sb_key)
+
     active_scene = None
-    scene_mode = None  # "arena" or "shop"
+    scene_mode = None
 
     tick = 0
-    status = [f"{state['name']} is ready! Battle Arena, Shrine Shop, Chaos, or Talk."]
+    status = [f"{state['name']} is online-ready! Arena, Shop, Leaderboard, or Cloud Sync."]
 
-    # Row 1: Care & Voice
-    # Row 2: Action Modes & System
     buttons = [
         {"label": "Feed (-15)", "rect": pygame.Rect(35, 515, 145, 42), "color": RED, "action": "feed"},
         {"label": "Bathe (-10)", "rect": pygame.Rect(192, 515, 145, 42), "color": BLUE, "action": "bathe"},
         {"label": "Rest (+Energy)", "rect": pygame.Rect(349, 515, 165, 42), "color": PURPLE, "action": "rest"},
         {"label": "Talk / Mimic", "rect": pygame.Rect(526, 515, 175, 42), "color": (45, 145, 155), "action": "talk"},
-        {"label": "Chaos Event", "rect": pygame.Rect(35, 570, 175, 44), "color": (195, 105, 35), "action": "chaos"},
-        {"label": "Battle Arena", "rect": pygame.Rect(222, 570, 185, 44), "color": (155, 55, 145), "action": "arena"},
-        {"label": "Shrine Shop", "rect": pygame.Rect(419, 570, 175, 44), "color": (40, 130, 200), "action": "shop"},
-        {"label": "Save", "rect": pygame.Rect(606, 570, 125, 44), "color": GREEN, "action": "save"},
-        {"label": "Quit", "rect": pygame.Rect(743, 570, 125, 44), "color": (110, 115, 140), "action": "quit"},
+        {"label": "Chaos Event", "rect": pygame.Rect(35, 570, 145, 44), "color": (195, 105, 35), "action": "chaos"},
+        {"label": "Battle Arena", "rect": pygame.Rect(188, 570, 155, 44), "color": (155, 55, 145), "action": "arena"},
+        {"label": "Shrine Shop", "rect": pygame.Rect(351, 570, 150, 44), "color": (40, 130, 200), "action": "shop"},
+        {"label": "Leaderboard", "rect": pygame.Rect(509, 570, 150, 44), "color": (180, 135, 25), "action": "board"},
+        {"label": "Cloud Sync", "rect": pygame.Rect(667, 570, 125, 44), "color": (35, 155, 115), "action": "sync"},
+        {"label": "Quit", "rect": pygame.Rect(800, 570, 85, 44), "color": GREEN, "action": "quit"},
     ]
 
     def on_mimic_status(msg: str):
@@ -158,11 +167,17 @@ def main():
                 result = active_scene.handle_event(event)
                 if result == "exit":
                     if scene_mode == "arena":
-                        status[0] = (
-                            f"Arena complete! +{active_scene.earned_coins} Coins, +{active_scene.earned_xp} XP"
+                        best = max(state.get("arena_high_score", 0), active_scene.score)
+                        state["arena_high_score"] = best
+                        q_msg = quests.record_progress("arena_1", active_scene.score, set_max=True)
+                        base_msg = (
+                            f"Arena complete! +{active_scene.earned_coins} Coins, +{active_scene.earned_xp} XP (Best: {best})"
                         )
+                        status[0] = f"{base_msg} | {q_msg}" if q_msg else base_msg
                     elif scene_mode == "shop":
                         status[0] = active_scene.message
+                    elif scene_mode == "board":
+                        status[0] = "Returned from Global Leaderboard."
                     active_scene = None
                     scene_mode = None
                 continue
@@ -176,8 +191,9 @@ def main():
                         break
 
                 if clicked_btn == "feed":
-                    _, msg = dragon.feed(15)
-                    status[0] = msg
+                    ok, msg = dragon.feed(15)
+                    q_msg = quests.record_progress("feed_3", 1) if ok else None
+                    status[0] = f"{msg} | {q_msg}" if q_msg else msg
 
                 elif clicked_btn == "bathe":
                     _, msg = dragon.bathe(10)
@@ -193,7 +209,9 @@ def main():
                     )
 
                 elif clicked_btn == "chaos":
-                    status[0] = trigger_chaos_event(dragon)
+                    msg = trigger_chaos_event(dragon)
+                    q_msg = quests.record_progress("chaos_2", 1)
+                    status[0] = f"{msg} | {q_msg}" if q_msg else msg
 
                 elif clicked_btn == "arena":
                     active_scene = SpiritBattleArena(dragon, sprite_img=kitsune_img)
@@ -205,14 +223,19 @@ def main():
                     scene_mode = "shop"
                     status[0] = "Opened Mystic Shrine Shop!"
 
-                elif clicked_btn == "save":
-                    if save_game_data(state):
-                        status[0] = "Progress saved to local_save.json!"
-                    else:
-                        status[0] = "Could not save progress."
+                elif clicked_btn == "board":
+                    active_scene = LeaderboardScene(cloud, state)
+                    scene_mode = "board"
+                    status[0] = "Opened Global Spirit Leaderboard!"
+
+                elif clicked_btn == "sync":
+                    save_game_data(state)
+                    _, sync_msg = cloud.sync_player_profile(player_id, state)
+                    status[0] = sync_msg
 
                 elif clicked_btn == "quit":
                     save_game_data(state)
+                    cloud.sync_player_profile(player_id, state)
                     pygame.quit()
                     sys.exit()
 
@@ -232,7 +255,7 @@ def main():
         draw_background(screen)
 
         hud_text = TITLE_FONT.render(
-            f"{state['name']}  |  Lv.{state['level']} (XP: {state['xp']}/{state['level']*100})  |  Coins: {state['coins']}  |  Gems: {state['gems']}",
+            f"{state['name']}  |  Lv.{state['level']} (XP: {state['xp']}/{state['level']*100})  |  Coins: {state['coins']}  |  Gems: {state['gems']}  |  Best: {state.get('arena_high_score', 0)}",
             True,
             GOLD,
         )
@@ -269,4 +292,4 @@ def main():
 
 if __name__ == "__main__":
     main()
-                    
+    
