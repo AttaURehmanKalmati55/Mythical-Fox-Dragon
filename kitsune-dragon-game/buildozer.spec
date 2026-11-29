@@ -9,7 +9,7 @@ source.include_exts = py,png,jpg,jpeg,atlas,wav,ogg,mp3,ttf,json
 
 version = 0.1
 
-requirements = python3,pygame,urllib3,certifi,idna,charset-normalizer
+requirements = python3==3.11.10,pygame==2.6.0,urllib3,certifi,idna,charset-normalizer
 
 orientation = portrait
 fullscreen = 0
